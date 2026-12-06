@@ -229,6 +229,7 @@ function updateEntries() {
     : notesStore.damagedCollection
     ? 'Saved notes could not be read. The original data is preserved. These notes are temporary; export to keep them, or use Reset demo to replace the damaged collection.'
     : notesStore.persistent ? 'Notes saved in this browser.' : 'Notes are temporary. Browser storage is unavailable; export to keep a copy.';
+  syncNoteLeaveGuard();
 }
 
 function cancelReset() {
@@ -262,13 +263,13 @@ function hasUnsavedNote() {
 }
 
 function guardNoteLeave(event) {
-  if (!hasUnsavedNote()) return;
+  if (!hasUnsavedNote() && !notesStore.hasUnsavedChanges) return;
   event.preventDefault();
   event.returnValue = '';
 }
 
 function syncNoteLeaveGuard() {
-  const dirty = hasUnsavedNote();
+  const dirty = hasUnsavedNote() || notesStore.hasUnsavedChanges;
   if (dirty === noteLeaveGuardActive) return;
   noteLeaveGuardActive = dirty;
   if (dirty) window.addEventListener('beforeunload', guardNoteLeave);

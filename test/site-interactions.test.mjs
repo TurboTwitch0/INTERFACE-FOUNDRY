@@ -486,6 +486,7 @@ test('storage failure keeps notes usable and exportable, then a later successful
   const app = await loadApp({ storage });
   t.after(app.dispose);
   assert.match(app.get('#workspace-status').textContent, /temporary|unavailable/i);
+  assert.equal(pageLeave(app).defaultPrevented, false, 'untouched temporary defaults do not block navigation');
   app.get('#new-note').click();
   app.get('#note-title').value = 'A recoverable offline thought';
   app.get('#note-body').value = 'Export keeps this thought available without storage.';
@@ -495,10 +496,12 @@ test('storage failure keeps notes usable and exportable, then a later successful
   assert.equal(app.all('.note-card').length, 4);
   assert.equal(saved.getItem(STORAGE_KEY), null);
   assert.match(app.get('#workspace-status').textContent, /temporary|unavailable/i);
+  assert.equal(pageLeave(app).defaultPrevented, true, 'memory-only Save protects the collection after closing its editor');
   app.get('#export-notes').click();
   const download = app.document.downloads.at(-1);
   const exported = JSON.parse(await app.blobs.get(download.href).text());
   assert.ok(exported.notes.some(note => note.title === 'A recoverable offline thought'));
+  assert.equal(pageLeave(app).defaultPrevented, true, 'starting an export cannot verify that its download was kept');
 
   blocked = false;
   app.all('.note-card').find(card => card.textContent.includes('A recoverable offline thought')).querySelector('.note-open').click();
@@ -507,6 +510,21 @@ test('storage failure keeps notes usable and exportable, then a later successful
   await settle();
   assert.match(app.get('#workspace-status').textContent, /saved in this browser/i);
   assert.equal(JSON.parse(saved.getItem(STORAGE_KEY)).notes.length, 4);
+  assert.equal(pageLeave(app).defaultPrevented, false, 'a successful save acknowledges the entire collection');
+});
+
+test('temporary deletion protects page leave until Undo restores the exact collection', async t => {
+  const app = await loadApp({ storage: { getItem() { return null; }, setItem() { throw new Error('Quota'); } } });
+  t.after(app.dispose);
+  app.get('.note-open').click();
+  app.get('#delete-note').click();
+  await settle();
+  assert.equal(app.all('.note-card').length, 2);
+  assert.equal(pageLeave(app).defaultPrevented, true);
+  app.get('#undo-delete').click();
+  await settle();
+  assert.equal(app.all('.note-card').length, 3);
+  assert.equal(pageLeave(app).defaultPrevented, false);
 });
 
 test('damaged saved notes remain recoverable while temporary notes can be exported', async t => {
