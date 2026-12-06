@@ -64,6 +64,7 @@ let noteReturnId = null;
 let noteDialogTrigger = null;
 let initialNoteValues;
 let noteLeaveGuardActive = false;
+let confirmedNoteReload = false;
 let deletedEntry = null;
 let resetArmed = false;
 let resetTimer;
@@ -263,6 +264,9 @@ function hasUnsavedNote() {
 }
 
 function guardNoteLeave(event) {
+  // The recovery button already confirmed this one reload. Keep the listener
+  // armed so an aborted recovery or a later navigation still protects edits.
+  if (confirmedNoteReload) { confirmedNoteReload = false; return; }
   if (!hasUnsavedNote() && !notesStore.hasUnsavedChanges) return;
   event.preventDefault();
   event.returnValue = '';
@@ -450,7 +454,10 @@ resetNotesButton.addEventListener('click', () => {
   announce('Starter collection restored.');
 });
 document.querySelector('#reload-notes').addEventListener('click', () => {
-  if (window.confirm('Export this tab’s temporary notes first to keep them. Reload and replace them with the saved collection?')) window.location.reload();
+  if (!window.confirm('Export this tab’s temporary notes first to keep them. Reload and replace them with the saved collection?')) return;
+  confirmedNoteReload = noteLeaveGuardActive;
+  try { window.location.reload(); }
+  catch (error) { confirmedNoteReload = false; throw error; }
 });
 
 updateEntries();
